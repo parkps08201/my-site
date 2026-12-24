@@ -3,19 +3,310 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>my-site</title>
+<title>눈 오는 날</title>
+<meta name="description" content="글자와 감나무에 눈이 쌓이고, 눈밭에 글씨를 쓸 수 있는 페이지">
+<meta name="theme-color" content="#8fa5b5">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Ccircle cx='16' cy='18' r='12' fill='%23e56a26'/%3E%3Cpath d='M4 16a12 11 0 0 1 24 0q-4-3-7 0-4 3-8 0-5-3-9 0z' fill='%23f7fafc'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Black+Han+Sans&family=Gowun+Dodum&display=swap" rel="stylesheet">
 <style>
-  :root { color-scheme: light dark; }
-  body { margin: 0; min-height: 100vh; display: grid; place-items: center; font-family: -apple-system, "Apple SD Gothic Neo", "Noto Sans KR", sans-serif; line-height: 1.6; }
-  main { padding: 24px; max-width: 32rem; }
-  h1 { margin: 0 0 8px; font-size: 2rem; }
-  p { margin: 0; }
+:root { --sky:#8fa5b5; --snow:#f7fafc; --shade:#d5e0e8; --ink:#1d3440; --gam:#e56a26; --edge:clamp(20px,6vw,88px); }
+* { box-sizing:border-box; }
+body { margin:0; background:var(--snow); color:var(--ink); font:400 1.125rem/1.75 "Gowun Dodum","Apple SD Gothic Neo","Malgun Gothic",sans-serif; word-break:keep-all; }
+h1,h2,p { margin:0; }
+.sr { position:absolute; width:1px; height:1px; overflow:hidden; clip-path:inset(50%); white-space:nowrap; }
+#hero { position:relative; height:100vh; height:100svh; min-height:560px; overflow:hidden; background:var(--sky); }
+#sky { position:absolute; inset:0; width:100%; height:100%; display:block; touch-action:pan-y; }
+.lead { position:absolute; left:var(--edge); top:var(--lead,60%); max-width:19em; pointer-events:none; }
+.kinds { position:absolute; left:var(--edge); right:var(--edge); bottom:22px; margin:0; padding:0; border:0; }
+.row { display:flex; flex-wrap:wrap; gap:4px 26px; }
+.kinds label { position:relative; padding:8px 0; cursor:pointer; }
+.kinds input { position:absolute; inset:0; width:100%; height:100%; margin:0; opacity:0; cursor:pointer; }
+.kinds span { padding-bottom:4px; border-bottom:3px solid transparent; }
+.kinds label:hover span { border-color:#b4c5d0; }
+.kinds input:checked + span { border-color:var(--gam); }
+.kinds input:focus-visible + span { outline:3px solid var(--ink); outline-offset:5px; }
+#about { min-height:1.75em; font-size:1rem; }
+#field { padding:72px var(--edge) 64px; }
+#field h2 { font:400 clamp(2rem,5vw,3.25rem)/1.2 "Black Han Sans","Apple SD Gothic Neo",sans-serif; }
+#field p { max-width:32em; margin-top:12px; }
+#pad { display:block; width:100%; height:min(60vh,520px); margin:28px 0 18px; background:#e9f0f5; border-radius:3px; touch-action:none; cursor:crosshair; }
+button { font:inherit; color:var(--snow); background:var(--ink); border:0; border-radius:3px; padding:9px 20px; cursor:pointer; }
+button:hover { background:#2f4d5c; }
+button:focus-visible { outline:3px solid var(--gam); outline-offset:3px; }
+@media (max-width:640px) { body { font-size:1.0625rem; } .row { gap:0 20px; } #field { padding-top:52px; } }
 </style>
 </head>
 <body>
 <main>
-  <h1>my-site</h1>
-  <p>GitHub Pages 배포 테스트 페이지입니다.</p>
+<section id="hero">
+  <h1 class="sr">눈 오는 날</h1>
+  <canvas id="sky" aria-hidden="true"></canvas>
+  <p class="lead">감나무에 까치밥 몇 알 남겨 두었어요. 쌓인 눈은 손으로 쓸면 떨어져요.</p>
+  <fieldset class="kinds">
+    <legend class="sr">내리는 눈 고르기</legend>
+    <div class="row">
+      <label><input type="radio" name="kind" value="big" checked><span>함박눈</span></label>
+      <label><input type="radio" name="kind" value="powder"><span>가루눈</span></label>
+      <label><input type="radio" name="kind" value="grain"><span>싸락눈</span></label>
+      <label><input type="radio" name="kind" value="stop"><span>눈 그침</span></label>
+    </div>
+    <p id="about" aria-live="polite"></p>
+  </fieldset>
+</section>
+<section id="field">
+  <h2>아무도 밟지 않은 눈</h2>
+  <p>쌓인 그대로 깨끗한 눈을 숫눈이라고 해요. 아래 눈밭에 손가락이나 마우스로 글씨를 써 보세요.</p>
+  <canvas id="pad" role="img" aria-label="글씨를 쓸 수 있는 눈밭"></canvas>
+  <button id="cover" type="button">눈으로 덮기</button>
+</section>
 </main>
+<script>
+(() => {
+const $ = s => document.querySelector(s)
+const calm = matchMedia('(prefers-reduced-motion: reduce)').matches
+const KINDS = {
+  big:    { r:[2.2,5.2], v:[45,85],   sway:26, n:1,   add:1.5, text:'굵고 탐스럽게 내리는 눈이에요.' },
+  powder: { r:[.7,1.7],  v:[35,70],   sway:38, n:1.7, add:.5,  text:'가루처럼 곱게 흩날리는 눈이에요.' },
+  grain:  { r:[1.2,2.1], v:[260,390], sway:4,  n:.8,  add:.35, text:'빗방울이 찬 바람에 얼어 쌀알처럼 떨어지는 눈이에요.' },
+  stop:   { r:[2,4],     v:[50,80],   sway:20, n:0,   add:0,   text:'눈이 그쳤어요. 쌓인 눈은 그대로 있어요.' }
+}
+const hero = $('#hero'), cv = $('#sky'), c = cv.getContext('2d')
+let W, H, scene, runs = [], cols = [], flakes = [], clumps = [], kind = KINDS.big, visible = true
+const rand = (a, b) => a + Math.random() * (b - a)
+const ground = x => H - Math.max(118, H * .17) + Math.sin(x / W * 5 + .6) * 13 + Math.sin(x / W * 11) * 4
+
+function layer(d) {
+  const e = document.createElement('canvas')
+  e.width = Math.round(W * d); e.height = Math.round(H * d)
+  const g = e.getContext('2d', { willReadFrequently: d === 1 })
+  g.scale(d, d)
+  return [e, g]
+}
+function solids(g) {
+  const wide = W > 760
+  // 제목
+  const edge = Math.min(88, Math.max(20, W * .06))
+  g.font = '100px "Black Han Sans","Apple SD Gothic Neo",sans-serif'
+  const size = Math.min(100 * (wide ? W * .48 : W - edge * 2) / g.measureText('눈 오는 날').width, H * .4)
+  const base = wide ? H * .5 : H * .13 + size
+  g.font = g.font.replace('100px', size + 'px')
+  g.fillStyle = '#1d3440'
+  g.fillText('눈 오는 날', edge - size * .04, base)
+  hero.style.setProperty('--lead', base + size * .2 + 'px')
+  // 감나무: 같은 씨앗값을 써서 언제나 같은 모양
+  let s = 41
+  const rnd = () => (s = (s * 16807) % 2147483647) / 2147483647
+  const tips = []
+  g.strokeStyle = '#33292a'; g.lineCap = 'round'
+  const tall = wide ? Math.min(H * .66, W * .36) : H * .43
+  const grow = (x, y, a, len, w, d) => {
+    const x2 = x + Math.cos(a) * len, y2 = y + Math.sin(a) * len, bend = (rnd() - .5) * len * .3
+    g.lineWidth = w
+    g.beginPath(); g.moveTo(x, y)
+    g.quadraticCurveTo((x + x2) / 2 + bend, (y + y2) / 2 + bend, x2, y2); g.stroke()
+    if (!d) { tips.push([x2, y2]); return }
+    const k = d > 3 ? 3 : 2
+    for (let i = 0; i < k; i++) {
+      const spread = (i - (k - 1) / 2) * (k === 3 ? .72 : .85) + (rnd() - .5) * .35
+      let b = a + spread
+      b += (-Math.PI / 2 - b) * -.06
+      grow(x2, y2, b, len * (.68 + rnd() * .16), w * .64, d - 1)
+    }
+  }
+  const tx = wide ? W * .84 : W * .66
+  grow(tx, ground(tx) + 12, -Math.PI / 2 - .06, tall * .29, Math.max(9, tall * .036), 5)
+  const r = Math.max(6, tall * .019), used = []
+  for (const [x, y] of tips) {
+    if (used.length > 10) break
+    if (rnd() > .3 || x < 12 || x > W - 12 || used.some(u => Math.hypot(u[0] - x, u[1] - y) < r * 5)) continue
+    used.push([x, y])
+    g.fillStyle = '#e56a26'
+    g.beginPath(); g.ellipse(x, y + r * .9, r * 1.12, r, 0, 0, 7); g.fill()
+    g.fillStyle = '#5b4a2c'
+    g.beginPath(); g.ellipse(x, y + r * .1, r * .5, r * .22, 0, 0, 7); g.fill()
+  }
+}
+function build() {
+  W = hero.clientWidth; H = hero.clientHeight
+  const d = Math.min(devicePixelRatio || 1, 2)
+  cv.width = Math.round(W * d); cv.height = Math.round(H * d); c.setTransform(d, 0, 0, d, 0, 0)
+  const [e, g] = layer(d)
+  const sky = g.createLinearGradient(0, 0, 0, H)
+  sky.addColorStop(0, '#8299aa'); sky.addColorStop(.85, '#b9c8d2')
+  g.fillStyle = sky; g.fillRect(0, 0, W, H)
+  for (const [col, up, amp, f] of [['#a3b6c2', .2, .07, 5], ['#8ea4b1', .09, .045, 8]]) {
+    g.fillStyle = col; g.beginPath(); g.moveTo(0, H)
+    for (let x = 0; x <= W + 4; x += 4) g.lineTo(x, ground(x) - H * up - H * amp * (Math.sin(x / W * f + up * 20) + .35 * Math.sin(x / W * f * 2.7)))
+    g.lineTo(W, H); g.fill()
+  }
+  solids(g)
+  g.fillStyle = '#f7fafc'; g.beginPath(); g.moveTo(0, H)
+  for (let x = 0; x <= W + 4; x += 4) g.lineTo(x, ground(x))
+  g.lineTo(W, H); g.fill()
+  scene = e
+  surfaces()
+  flakes = Array.from({ length: Math.round(Math.min(300, 90 + W * .15) * 1.7) }, (_, i) => flake({ i }, true))
+}
+// 글자와 가지에서 눈이 얹힐 수 있는 윗면을 찾는다
+function surfaces() {
+  const [, g] = layer(1)
+  solids(g)
+  const px = g.getImageData(0, 0, Math.round(W), Math.round(H)).data, w = Math.round(W)
+  const most = Math.max(9, Math.min(20, W * .013))
+  cols = Array.from({ length: w }, () => []); runs = []
+  let open = []
+  for (let x = 0; x < w; x++) {
+    const next = [], end = Math.min(H, ground(x)) | 0
+    let gap = 0, top = true
+    for (let y = 0; y < end; y++) {
+      if (px[(y * w + x) * 4 + 3] < 128) { gap++; continue }
+      if (gap > 6) {
+        const p = { x, y, h: 0, cap: top ? most : Math.min(most * .6, gap * .25) }
+        const run = open.find(o => !next.includes(o) && Math.abs(o[o.length - 1].y - y) <= 2)
+        if (run) { run.push(p); next.push(run) } else { const o = [p]; runs.push(o); next.push(o) }
+        cols[x].push(p)
+      }
+      gap = 0; top = false
+    }
+    open = next
+  }
+  runs = runs.filter(r => r.length > 4)
+  const keep = new Set(runs.flat())
+  cols = cols.map(a => a.filter(p => keep.has(p)))
+  for (const r of runs) r.forEach((p, i) => {
+    const t = Math.min(1, (Math.min(i, r.length - 1 - i) + .5) / Math.min(12, r.length / 2))
+    p.cap *= Math.sqrt(t * (2 - t)) * Math.min(1, .35 + r.length / 50)
+    p.h = p.cap * (calm ? .85 : .3)
+  })
+}
+function flake(f, any) {
+  f.k = Math.random()
+  f.x = rand(-30, W + 30); f.y = any ? rand(-H, H) : rand(-40, -6)
+  f.p = rand(0, 7); f.q = rand(.5, 1.3)
+  return f
+}
+function land(p, amount) {
+  for (let i = -5; i <= 5; i++) for (const q of cols[p.x + i] || [])
+    if (Math.abs(q.y - p.y) < 8) q.h = Math.min(q.cap, q.h + amount * (1 - Math.abs(i) / 6))
+}
+function step(dt, t) {
+  const n = flakes.length / 1.7 * kind.n
+  for (const f of flakes) {
+    if (f.i >= n && f.y < 0) continue
+    const r = kind.r[0] + f.k * (kind.r[1] - kind.r[0]), old = f.y
+    f.y += (kind.v[0] + f.k * (kind.v[1] - kind.v[0])) * dt
+    f.x += (Math.sin(t * f.q + f.p) * kind.sway + 7) * dt
+    const col = cols[f.x | 0]
+    const hit = f.x >= 0 && col && col.find(p => old < p.y - p.h && f.y >= p.y - p.h)
+    if (hit && Math.random() < .85) { land(hit, kind.add); flake(f) }
+    else if (f.y > ground(f.x) + 4 + f.k * 22 || f.x > W + 40) flake(f)
+    f.r = r
+  }
+  for (const r of runs) for (let i = 1; i < r.length - 1; i++) {
+    const m = (r[i - 1].h + r[i + 1].h) / 2
+    r[i].h += (m - r[i].h) * Math.min(1, dt * 2.5)
+  }
+  for (const b of clumps) { b.vy += 620 * dt; b.y += b.vy * dt; b.x += b.vx * dt }
+  clumps = clumps.filter(b => b.y < ground(b.x) + 6)
+}
+function draw() {
+  c.drawImage(scene, 0, 0, W, H)
+  for (const pass of [0, 1]) {
+    c.fillStyle = pass ? '#f7fafc' : '#c9d7e1'
+    c.beginPath()
+    for (const r of runs) {
+      const lift = pass ? 1.4 : 0, a = r[0], z = r[r.length - 1]
+      c.moveTo(a.x, a.y + 1 - lift)
+      for (const p of r) c.lineTo(p.x + .5, p.y + .8 - p.h)
+      c.lineTo(z.x + 1, z.y + 1 - lift)
+      for (let i = r.length - 1; i >= 0; i--) c.lineTo(r[i].x + .5, r[i].y + 1.4 - Math.min(lift, r[i].h))
+    }
+    c.fill()
+  }
+  c.fillStyle = '#f7fafc'
+  c.beginPath()
+  for (const b of clumps) { c.moveTo(b.x + b.r, b.y); c.arc(b.x, b.y, b.r, 0, 7) }
+  for (const f of flakes) if (f.r && f.y > -8) { c.moveTo(f.x + f.r, f.y); c.arc(f.x, f.y, f.r, 0, 7) }
+  c.fill()
+}
+let last = 0
+function frame(now) {
+  if (visible && !document.hidden) {
+    step(Math.min(.05, (now - last) / 1000), now / 1000); draw()
+  }
+  last = now
+  requestAnimationFrame(frame)
+}
+hero.addEventListener('pointermove', e => {
+  if (e.target !== cv) return
+  const b = cv.getBoundingClientRect(), x = e.clientX - b.left, y = e.clientY - b.top, R = 34
+  for (let i = -R; i <= R; i++) for (const p of cols[(x + i) | 0] || []) {
+    if (p.h < .8 || Math.hypot(p.x - x, p.y - p.h / 2 - y) > R) continue
+    if (!calm && clumps.length < 260 && Math.random() < .35) clumps.push({ x: p.x, y: p.y - p.h / 2, vx: rand(-25, 25), vy: rand(-30, 30), r: rand(1, 1 + p.h * .22) })
+    p.h = 0
+  }
+  if (calm) draw()
+})
+const about = $('#about')
+function choose(v) { kind = KINDS[v]; about.textContent = kind.text }
+document.querySelectorAll('[name=kind]').forEach(i => { i.onchange = () => choose(i.value); if (i.checked) choose(i.value) })
+new IntersectionObserver(a => { visible = a[0].isIntersecting }).observe(hero)
+
+// 눈밭
+const pad = $('#pad'), k = pad.getContext('2d')
+let pw, ph, lines = [], cur = null, fade = 0
+function sizePad() {
+  const d = Math.min(devicePixelRatio || 1, 2)
+  pw = pad.clientWidth; ph = pad.clientHeight
+  pad.width = pw * d; pad.height = ph * d; k.setTransform(d, 0, 0, d, 0, 0); paint()
+}
+function trace(l, dx, dy, w, col) {
+  k.strokeStyle = col; k.lineWidth = w; k.beginPath(); k.moveTo(l[0][0] + dx, l[0][1] + dy)
+  if (l.length === 1) k.lineTo(l[0][0] + dx + .1, l[0][1] + dy)
+  for (let i = 1; i < l.length; i++) {
+    const [a, b] = l[i - 1], [x, y] = l[i]
+    k.quadraticCurveTo(a + dx, b + dy, (a + x) / 2 + dx, (b + y) / 2 + dy)
+  }
+  k.stroke()
+}
+function paint() {
+  k.globalAlpha = 1; k.fillStyle = '#e9f0f5'; k.fillRect(0, 0, pw, ph)
+  k.lineCap = k.lineJoin = 'round'; k.globalAlpha = 1 - fade
+  const w = pw < 600 ? 17 : 24
+  for (const l of lines) trace(l, 2, 3, w + 7, '#ffffff')
+  for (const l of lines) trace(l, 0, 0, w, '#a9bdcb')
+  for (const l of lines) trace(l, 1.5, 3, w - 6, '#c0d0db')
+  k.globalAlpha = 1
+}
+const at = e => { const b = pad.getBoundingClientRect(); return [e.clientX - b.left, e.clientY - b.top] }
+pad.onpointerdown = e => { if (fade) { fade = 0; lines = [] } pad.setPointerCapture(e.pointerId); cur = [at(e)]; lines.push(cur); paint() }
+pad.onpointermove = e => { if (cur) { cur.push(at(e)); paint() } }
+pad.onpointerup = pad.onpointercancel = () => { cur = null }
+$('#cover').onclick = () => {
+  if (calm) { lines = []; paint(); return }
+  if (fade || !lines.length) return
+  fade = .01
+  const go = () => {
+    if (!fade) return
+    fade += .025
+    if (fade >= 1) { fade = 0; lines = []; paint(); return }
+    paint(); requestAnimationFrame(go)
+  }
+  go()
+}
+let timer
+addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(() => {
+  if (hero.clientWidth !== W || Math.abs(hero.clientHeight - H) > 90) { build(); if (calm) draw() }
+  sizePad()
+}, 150) })
+const ready = document.fonts ? Promise.race([document.fonts.load('100px "Black Han Sans"', '눈 오는 날'), new Promise(r => setTimeout(r, 2500))]) : Promise.resolve()
+ready.catch(() => {}).then(() => {
+  build(); sizePad()
+  if (calm) { flakes = []; draw() } else requestAnimationFrame(t => { last = t; frame(t) })
+})
+})()
+</script>
 </body>
 </html>
